@@ -1,55 +1,54 @@
-# Infrastructure audit, in brief · 2026-11-26
-Read-only audit of the repository by Claude Code with the Codata audit kit; no live system, no secrets read. Evidence and agent steps are in `audit.md`.
+# Infrastructure audit, in brief · 2026-12-23
+A read-only audit by Claude Code; the repository only, no live system; no secret values were read; the evidence and the steps for each fix are in `audit.md`.
 
 ## In short
-> **Risk.** Who may see a document is decided again in each entry point, and at least 7 recent commits closed an access hole one route at a time.
-> **Cost.** AI field detection makes one Gemini call per page, with no budget per team, no output cap and no cost record.
-> **First.** Check that the production database is backed up and that a restore was ever tried; the repository shows neither.
-> **With Codata.** Codata would take the job queue and scheduler, deploy and rollback, error watching and a per-team AI budget; sign-in depends on passkeys, two-factor and per-organisation OIDC.
+> **Risk.** Anyone who can reach the server can read any owner's notes by naming the owner, since no route checks who is calling.  
+> **Cost.** Model calls are the only metered cost found, and the public summarize route has no budget, rate limit or output cap.  
+> **First.** Put sign-in in front of the service and allow each caller only their own notes.
 
-## What Codata takes off your hands
-- **Background work:** the job queue and 8 schedules become Automated tasks; failed runs run again.
-- **Deploy and rollback:** an ungated release becomes Hosting: live after tests, with versions to go back to.
-- **AI spend:** Model gateway records each call's cost and checks a budget per user and task.
-- **Watching for failures:** Codata collects errors that today only reach the log, and alerts you.
+## Fix list
+8 fixes: 4 high, 4 medium, 0 low.
 
-## What to do
-| # | Do this | Severity | Codata |
-| --- | --- | --- | --- |
-| 1 | **Check database backups** and a tried restore | ⚪ high if so | 🟩 Yes: Database |
-| 2 | **Check where migrations run** before production | ⚪ high if so | 🟩 Yes: Versions |
-| 3 | **Budget and cap AI calls** per team, record cost | 🟠 medium | 🟩 Yes: Model gateway |
-| 4 | **One authorization layer** for every entry point, tested | 🟠 medium | 🟨 Partly: Sign-in, Database |
-| 5 | **Deploy the tagged commit** only after tests pass | 🟠 medium | 🟩 Yes: Hosting |
-| 6 | **Server error tracking** and failed-job alerts | 🟠 medium | 🟩 Yes: Run for you |
-| 7 | **Index and age out** growing log tables | 🟠 medium | 🟩 Yes: Database |
+**1. 🔴 High · Put access control in front of every route**  
+Require sign-in at a gateway or shared layer, allow each caller only their own notes, and test that in CI. Why: today the owner name in the address is all it takes.  
+Where: `src/server.js:7`, `src/server.js:5`  
+Rule: [Access rules in many places](https://codata-audit-service.codata-io.app/rules/D6.html)
 
-Six more in `audit.md`: four medium, two low.
+**2. 🔴 High · Cap who can spend on the model, and how much**  
+Require sign-in for summarizing, set a per-caller budget and output cap, and set a usage limit at OpenAI. Why: any caller can run paid requests without end.  
+Where: `src/server.js:8`, `src/server.js:9`  
+Rule: [Uncapped AI spend](https://codata-audit-service.codata-io.app/rules/A8.html)
 
-Marks: 🔴 high · 🟠 medium · 🟡 low · ⚪ high if so. Codata: 🟩 Yes · 🟨 Partly · 🟦 Depends · ⬜ No.
-Of the 12 findings, Codata removes **10** and part of **1**; **1** depends on a question.
-Of the 11 recommendations, Codata solves **9**, partly solves **1**, **1** depends, **0** it does not solve.
+**3. 🔴 High · Watch the service from outside**  
+Add a health URL, an outside uptime check, error tracking and automatic restart. Why: nothing in the repository would tell you it is down.  
+Where: looked in `src/server.js`, `package.json`, `Dockerfile`: no health route, error tracker or alert  
+Rule: [Nothing watches from outside](https://codata-audit-service.codata-io.app/rules/A12.html)
 
-## What it has already cost
-At least 10 of the last 300 commits repaired infrastructure: build and CI, emails moved into jobs, Stripe state drift, a missing setting, a rate limit. 5 were of a kind Codata takes over.
+**4. 🔴 High · Keep the database on durable, backed-up storage**  
+Put the SQLite file on a persistent volume, replicate it continuously to object storage, and rehearse a restore. Why: replacing the container can erase every note.  
+Where: `src/server.js:2`, `Dockerfile:1-4`  
+Rule: [State on one machine](https://codata-audit-service.codata-io.app/rules/A1.html), [Restore never proven](https://codata-audit-service.codata-io.app/rules/A2.html)
 
-## The three that matter most
-🟠 🟩 **Budget and cap AI calls.** Every page of a document is a separate Gemini call, limited only to 3 requests a minute per IP. Record tokens per team, enforce a monthly limit, and cap pages and output.
+**5. 🟠 Medium · Index notes by owner**  
+Add an index on `notes(owner)` as a versioned schema step. Why: each read scans the whole table as it grows.  
+Where: `src/server.js:6`, `src/server.js:7`  
+Rule: [Queries without indexes](https://codata-audit-service.codata-io.app/rules/D3.html)
 
-🟠 🟨 **One authorization layer.** Four API surfaces and 56 files each build the team check themselves. Route every entry point through one check per resource, and test every route as another team's member in CI.
+**6. 🟠 Medium · Build, test and roll back deploys in CI**  
+Commit a lockfile, add `.dockerignore`, build tagged images in CI, check health, and keep the previous tag. Why: two builds of one commit can differ.  
+Where: `Dockerfile:1`, `Dockerfile:3`  
+Rule: [Deploy in place](https://codata-audit-service.codata-io.app/rules/A9.html)
 
-🟠 🟩 **Deploy the tagged commit after tests.** Any tag pushes the head of main to the release branch without waiting for CI. Deploy the tag itself, gate it on the tests, and write down rollback.
+**7. 🟠 Medium · Decide how spending is noticed and cut**  
+Set budget alerts at OpenAI and your host, add a switch that turns summarizing off, and write down what stays up. Why: otherwise the invoice tells you first.  
+Where: `src/server.js:9`; looked in all three files: no budget or switch  
+Rule: [Spend seen only on the invoice](https://codata-audit-service.codata-io.app/rules/C7.html)
 
-## Spending
-Nothing in the repository says how a doubled bill would be noticed or what is cut first. The biggest driver is Gemini, priced per token, unrecorded per team. Codata tracks spend as it happens against a budget and pauses non-essential work while what you mark critical stays up.
+**8. 🟠 Medium · Record what each summary costs**  
+Log tokens and model per caller, then compare a cheaper model on your own texts. Why: cost per summary is unknown today.  
+Where: `src/server.js:9`, `src/server.js:10`  
+Rule: [AI billed per token, unmeasured](https://codata-audit-service.codata-io.app/rules/C6.html)
 
-## Moving to Codata
-Core fit: the database, files, schedules, webhooks, secrets, email, model calls and public sites move; Stripe, document conversion and the signing provider keep running where they are.
-- Changes: database calls move to Codata's SDK; signer links and API tokens are checked in server routes; sign-in is replaced.
-- Keeps running: Stripe, Gotenberg, the KMS or CSC signing key, Turnstile, PostHog, the self-hosted edition.
-- To confirm: can the React Router and Hono server run on Hosting as it is? Does Sign-in support passkeys, two-factor and per-organisation OIDC? How long may a task run?
-
-## Next step
-1. Confirm backups and restore one to a scratch instance; a few hours.
-2. Try Codata free on Starter: connect Claude Code and import the project, which sends your agent's analysis, more than this audit does.
-3. The fingerprint (slugs, counts, ranges) is all Codata received from this audit, sent with your yes.
+## To check
+Whether the host takes snapshots of the disk that holds `notes.db`: looked in `Dockerfile` and `package.json`; the answer is in your host's settings. [Restore never proven](https://codata-audit-service.codata-io.app/rules/A2.html)  
+Whether port 3000 is open to the internet, which decides who can use fixes 1 and 2 against you: looked in `Dockerfile` and `src/server.js:12`; the answer is in your host or firewall settings. [Access rules in many places](https://codata-audit-service.codata-io.app/rules/D6.html)

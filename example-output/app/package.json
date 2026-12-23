@@ -1,0 +1,1 @@
+{"name":"notes","scripts":{"start":"node src/server.js"},"dependencies":{"express":"^4","better-sqlite3":"^11","openai":"^4"}}
