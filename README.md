@@ -10,7 +10,8 @@ and tells you what to fix first.
 1. **In your coding agent.** Get the prompt on the page above (or use
    [`codata-audit-prompt.md`](codata-audit-prompt.md)) and paste it into Claude Code, Cursor or Codex at the
    root of your repository. Your agent reads the code, checks every rule, and writes the reports into
-   `codata-audit/`. About fifteen minutes.
+   `codata-audit/`. About fifteen minutes. The prompt from the page also gets you a summary; the file here sends
+   nothing.
 2. **Scan a public GitHub repo.** Give the page the repository's address. Claude runs the same audit in a
    sandbox and shows the brief on the page when it is done.
 
@@ -18,12 +19,15 @@ and tells you what to fix first.
 
 | File | For | What it holds |
 | --- | --- | --- |
-| `audit-brief.md` | people | A three-minute read: the biggest risk and cost, what to do first, what Codata fixes |
-| `audit.md` | your coding agent | One card per recommendation: evidence with `file:line`, steps, and how to know it is done |
-| `fingerprint.json` | Codata, only with your yes | Slugs, counts and ranges. No names, paths, hosts or code |
+| `audit-brief.md` | people | A three-minute read: the biggest risk and cost, and the fix list in order of urgency |
+| `audit.md` | your coding agent | One card per fix: evidence with `file:line`, steps, and how to know it is done |
+| `fingerprint.json` | your summary | Your stack as vendor names, and the result of each rule. No names, paths, hosts or code |
 
-[`example-output/`](example-output/) is a real run on [documenso](https://github.com/documenso/documenso), an
-open-source document-signing app.
+Every fix is high, medium or low, points at a file and line (or says where the agent looked), and links to a page
+that says why it matters and how to fix it.
+
+[`example-output/`](example-output/) is a real run on a small made-up app, whose code is in
+[`example-output/app/`](example-output/app/).
 
 ## What it checks
 
@@ -39,21 +43,12 @@ open-source document-signing app.
 
 - **Read only.** The agent adds one output folder and changes nothing else. It reads no secret values.
 - **Your live system only with your yes.** If a vendor CLI or MCP is connected, the agent asks first.
-- **One file, your choice.** The only thing about your code that Codata can receive is `fingerprint.json`,
-  shown to you before it is sent. Codata's service refuses any field outside its schema.
-- **Your email** links your scan to you, so Codata can follow up. Anonymous results (the stack and the
-  findings, never names or code) may be shared.
-
-## Fix it with Codata
-
-[Codata](https://codata.io) is a managed cloud for apps built with coding agents. To fix what the audit
-found, connect it to your agent and ask it to import the project:
-
-```bash
-claude mcp add --transport http codata https://mcp.codata.io/mcp
-```
-
-Then: *"Import this project into Codata and fix what codata-audit/audit.md found."*
+- **Your code stays on your machine.** With the prompt from the page, your agent sends `fingerprint.json` once, at
+  the end, to Codata IO, to create your summary. It tells you at the start and again right before. Say "don't send"
+  at any point and nothing is sent. The service refuses any field outside its schema.
+- **Your email** links the scan to you, and the team may write to you about it. Product updates come only if you
+  tick the box.
+- **The prompt in this repository sends nothing** and asks for no email.
 
 ## Support
 
