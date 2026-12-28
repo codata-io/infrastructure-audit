@@ -18,8 +18,9 @@ process, not an edit to a function.
    directories. Fine to read: `.env.example`, code, scripts and test fixtures. To check whether a secret is
    committed, list file names only (`git ls-files`, `grep -l`) and report the file and the line number. Never
    print the line or a value, and never open one of these files to get a connection. A key can also sit inside
-   a migration or a setup script: before reading schema files, mask anything key-shaped, for example
-   `sed -E 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16})/<masked>/g' <file>`,
+   a migration, a setup script or an example env file: read those only through a mask for anything key-shaped,
+   for example
+   `sed -E 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/<masked>/g' <file>`,
    and never print a block that begins `-----BEGIN`. Pipe what `git show` and
    `git log -p` print through the same mask.
 3. **Your code stays on this machine.** What leaves it: requests for a vendor's public pricing pages and docs,
