@@ -34,10 +34,12 @@ process, not an edit to a function.
    hides the rest of the line after a password.
 
    ```
-   sed -E -e 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/<masked>/g' \
+   sed -E -e '/^[^=:]*[=:][^[:alnum:]$]*[$][{]([{] *[A-Za-z0-9_.-]+ *[}]|[A-Za-z0-9_]+)[}][^[:alnum:]]*$/b' \
+     -e '/(pass|pwd|secret|token|key|credential)[a-z0-9_-]*[^[:alnum:]_=:]{0,3}: *[|>][-+0-9]* *$/I{n;s/[^[:space:]].*/<masked>/;}' \
+     -e 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/<masked>/g' \
      -e 's#://([^/[:space:]]*|[^/:@[:space:]]*:[^[:space:]]*)@#://<masked>@#g' \
-     -e 's/((PASS|PWD|SECRET|TOKEN|KEY|CREDENTIAL|DSN|_PIN)[A-Z0-9_]*[^[:alnum:]_=:]{0,3}[=:])[^[:alnum:]$]*([[:alnum:]]|[$][^{(]|[$][{][A-Za-z0-9_]+[^A-Za-z0-9_}]).*/\1<masked>/' \
-     -e 's/((passw(or)?d|passphrase|pwd|secret)[a-z0-9_]*[^[:alnum:]_=:]{0,3}[=:]|pass[^[:alnum:]_=:]{0,3}[=:])[^[:alnum:]$]*([[:alnum:]]|[$][^{(]|[$][{][A-Za-z0-9_]+[^A-Za-z0-9_}]).*/\1<masked>/I' \
+     -e 's/((PASS|PWD|SECRET|TOKEN|KEY|CREDENTIAL|DSN|_PIN)[A-Z0-9_]*[^[:alnum:]_=:]{0,3}[=:])[[:space:]]*[^[:space:]].*/\1<masked>/' \
+     -e 's/(((passw(or)?d|passphrase|pwd|secret)[a-z0-9_]*|pass|token|(api|access|private|signing|encryption|auth)[_-]?key)[^[:alnum:]_=:]{0,3}[=:])[[:space:]]*[^[:space:]].*/\1<masked>/I' \
      -e 's/((password|identified by)[[:space:]]+[^[:alnum:][:space:](){}|,;=:]|crypt[a-z.]*[(][^[:alnum:]]).*/\1<masked>/I' <file>
    ```
 
