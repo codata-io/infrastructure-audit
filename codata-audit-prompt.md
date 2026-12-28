@@ -35,18 +35,26 @@ process, not an edit to a function.
      }' <file>
    ```
 
-   A migration, any other schema file, a setup or seed script, a `package.json`, and a deploy, compose or CI file: through this mask for
-   keys, passwords and connection strings. Pipe what a search in these files, `git show` and `git log -p` print through it too. It
-   hides the rest of the line after a password.
+   A migration, any other schema file, a setup or seed script, a `package.json`, and a deploy, Kubernetes, Helm, compose
+   or CI file: through this mask for keys, passwords and connection strings. Pipe what a search in these files,
+   `git show` and `git log -p` print through it too. It hides the rest of the line after a password.
 
    ```
-   sed -E -e '/^[^=:]*[=:][[:space:]]*[^[:alnum:]$]?[$][{]([{] *[A-Za-z0-9_.-]+ *[}]|[A-Za-z0-9_]+)[}][^[:alnum:][:space:]]{0,2}[[:space:]]*$/b' \
-     -e '/(pass|pwd|secret|token|key|credential)[a-z0-9_-]*[^[:alnum:]_=:]{0,3}[[:space:]]*:[[:space:]]*([|>][-+0-9]*)?[[:space:]]*(#.*)?$/I{n;/^[[:space:]]*[A-Za-z0-9_.-]+:([[:space:]]|$)/!s/[^[:space:]].*/<masked>/;}' \
+   sed -E -e '/^[^=:]*[=:][[:space:]]*[^[:alnum:]$]?[$]([{]([{] *[A-Za-z0-9_.-]+ *[}]|[A-Za-z0-9_]+)[}]|[(][A-Za-z0-9_]+[)])[^[:alnum:][:space:]]{0,2}[[:space:]]*$/b' \
+     -e '/^[^=:]*[=:][[:space:]]*[^[:alnum:]$]?[{][{]-? *[.$][^{}"`]*[}][}][^[:alnum:][:space:]]?[[:space:]]*$/b' \
+     -e '/(pass|pwd|secret|token|key|credential)[a-z0-9_-]*[^[:alnum:]_=:]{0,3}[[:space:]]*:[[:space:]]*([|>][-+0-9]*)?[[:space:]]*(#.*)?$/I{n;/^[[:space:]]*(-[[:space:]]+name|[A-Za-z0-9_.-]+):([[:space:]]|$)/!s/[^[:space:]].*/<masked>/;}' \
+     -e '/^[[:space:]]*-[[:space:]]|[({][[:space:]]*$|(^|[^[:alnum:]_])([Nn]ame|key|path)[^[:alnum:]_=:]{0,3}[[:space:]]*[=:]/{/^[-+]?[[:space:]]*(#|"?[Vv]alue)/!h;}' \
+     -e '/(^|[^[:alnum:]_])[Vv]alue[^[:alnum:]_=:]{0,3}[[:space:]]*[=:]/{G;/\n.*((name|path)[^[:alnum:]_=:]{0,3}[[:space:]]*[=:].*|key[^[:alnum:]_=:]{0,3}[[:space:]]*[=:].*_)(pass|pwd|secret|token|key|cred|dsn|_?pin)/I{s/\n.*//;/[=:][[:space:]]*([|>][-+0-9]*)?[[:space:]]*(#.*)?$/{n;s/[^[:space:]].*/<masked>/;};s/((^|[^[:alnum:]_])[Vv]alue[^[:alnum:]_=:]{0,3}[[:space:]]*[=:]).*/\1<masked>/;};s/\n.*//;}' \
+     -e '/^[-+ ]?(kind|[[:space:]]*"kind"):[[:space:]]*[^[:alnum:][:space:]]?Secret[^[:alnum:]_#]{0,2}[[:space:]]*(#.*)?$|^[-+]?[[:space:]]*"?stringData"?:/,/^[-+ ]?(---|kind:[[:space:]]*[^[:alnum:][:space:]]?([A-RT-Za-z]|S[^e]|Se[^c]))/{/^[-+]?[[:space:]]*"?name(space)?"?:/!{s/^([-+]?[[:space:]]+[^[:space:]:]+:|[-+ ]?(stringD|d)ata:)[[:space:]]+[^[:space:]].*/\1<masked>/;/^[-+]?[[:space:]]+[^[:space:]:]+:(<masked>)?[[:space:]]*$/!s/^([-+]?[[:space:]]+)[^[:space:]].*/\1<masked>/;};}' \
+     -e '/^[-+]?[[:space:]]*(data:|"data":[[:space:]]*[{])[[:space:]]*$/,/^([-+]?[[:space:]]*"?kind|[-+ ]?[^[:space:]+-])/{/:[[:space:]]*"?([a-z]+|[0-9]+)"?,?[[:space:]]*$/!s/^([-+]?[[:space:]]+[^[:space:]:]+:)[[:space:]]*"?([A-Za-z0-9+][A-Za-z0-9+\/]{3})([A-Za-z0-9+\/]{4})+([A-Za-z0-9+\/]{4}|[A-Za-z0-9+\/]{3}=|[A-Za-z0-9+\/]{2}==)"?,?[[:space:]]*$/\1<masked>/;}' \
+     -e '/-p[[:space:]]+[^[:alnum:][:space:]]?[{]/!s/((^[-+]?|mongo[a-z]*[[:space:]]([^|;&]*[[:space:]])?)[[:space:]]*-p[[:space:]]+"?)([^[:space:]0-9$"\\-]|[0-9]+[^[:space:]0-9:.\/"\\-]).*/\1<masked>/' \
+     -e 's/((^|[^[:alnum:]])--?[[:alnum:]_.-]*([Pp]ass(w(or)?d|phrase)?|[Pp]wd|[Tt]oken|[Ss]ecret|[Cc]redentials?|[Kk]ey)([^[:alnum:]]?[[:space:]]*,|[[:space:]])[[:space:]]*|--from-literal[=[:space:]]+[^=[:space:]]+=|(login|sshpass)[[:space:]]([^|;&]*[[:space:]])?-p[[:space:]]*|sqlcmd[[:space:]]([^|;&]*[[:space:]])?-P[[:space:]]*|(mysql|mariadb)[a-z-]*[",[:space:]]+([^|;&]*["[:space:]])?-p|redis-cli[",[:space:]]+([^|;&]*["[:space:]])?-a[",[:space:]]+|(curl[[:space:]]([^|;]*[[:space:]])?|^[-+]?[[:space:]]*)(-[A-Za-z]*u|--user)[[:space:]]*"?[^:[:space:]]+:|[Aa]uthorization[^[:alnum:]]{0,2}:[[:space:]]*[^[:alnum:][:space:]]?[A-Za-z]+[[:space:]]+)([^[:space:]$"\\|&;<>)i-]|i[^d]|id[^=]|\\[^[:space:]"]|\\?"[^$"\\]|(\\?")?[$]([^[:alnum:]_{(]|[{][[:alnum:]_]+[^[:alnum:]_}]|[(][[:alnum:]_]+[^[:alnum:]_)]|[[:alnum:]_]+[-.:@+!%*?=^#])).*/\1<masked>/' \
      -e 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/<masked>/g' \
      -e 's#://([^/[:space:]]*|[^/:@[:space:]]*:[^[:space:]]*)@#://<masked>@#g' \
      -e 's/((PASS|PWD|SECRET|TOKEN|KEY|CREDENTIAL|DSN|_PIN)[A-Z0-9_]*[^[:alnum:]_=:]{0,3}[[:space:]]*[=:])[[:space:]]*[^[:space:]].*/\1<masked>/' \
      -e 's/(((passw(or)?d|passphrase|pwd|secret)[a-z0-9_]*|pass|token|(api|access|private|signing|encryption|auth)[_-]?key)[^[:alnum:]_=:]{0,3}[[:space:]]*[=:])[[:space:]]*[^[:space:]].*/\1<masked>/I' \
-     -e 's/((password|identified by)[[:space:]]+([EN]|U&)?[^[:alnum:][:space:](){}|,;=:]|crypt[a-z.]*[(][^[:alnum:]]).*/\1<masked>/I' <file>
+     -e 's/((^|[^-]|(^|[[:space:]])[[:alnum:]][[:alnum:]_-]*-)(password|identified by)[[:space:]]+([EN]|U&)?[^[:alnum:][:space:](){}|,;=:<]|crypt[a-z.]*[(][^[:alnum:]]).*/\1<masked>/I' \
+     -e '$!{/(^|[^[:alnum:]])--?[[:alnum:]_.-]*([Pp]ass(w(or)?d|phrase)?|[Pp]wd|[Tt]oken|[Ss]ecret|[Cc]redentials?|[Kk]ey)[^[:alnum:][:space:]]{0,2}[[:space:]]*\\?[[:space:]]*$/{N;/\n[[:space:]]*(-[[:space:]]+)?([^[:alnum:][:space:]]?(-[^[:space:]]|[$]([{][[:alnum:]_]+[}]|[(][[:alnum:]_]+[)]|[[:alnum:]_]+)[^[:alnum:]]*$)|[A-Za-z0-9_.-]+:([[:space:]]|$))/!s/(\n[[:space:]]*).*/\1<masked>/;P;D;};}' <file>
    ```
 
    No mask knows every secret. If you see one that it missed, never repeat the value: name the file and the line.
