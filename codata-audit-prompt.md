@@ -15,14 +15,42 @@ process, not an edit to a function.
    inside it that you delete before you finish. On the live system you
    run nothing that writes, changes a setting or starts a job.
 2. **Never read secret values.** Off limits: `.env`, `.env.*` files that hold real values, key files, `secrets/`
-   directories. Fine to read: `.env.example`, code, scripts and test fixtures. To check whether a secret is
-   committed, list file names only (`git ls-files`, `grep -l`) and report the file and the line number. Never
-   print the line or a value, and never open one of these files to get a connection. A key can also sit inside
-   a migration, any other schema file, a setup script or an example env file: read all of those only through a mask
-   for anything key-shaped, for example
-   `sed -E 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/<masked>/g' <file>`,
-   and never print a block that begins `-----BEGIN`. Pipe what `git show` and
-   `git log -p` print through the same mask.
+   directories. Fine to read: code, scripts and test fixtures, except the files named below. To check whether a
+   secret is committed, list file names only (`git ls-files`, `grep -l`) and report the file and the line number.
+   Never print the line or a value, and never open one of these files to get a connection.
+
+   A secret can also sit in a file that should hold none. Read these files only through the command given here, and
+   never with a tool that shows a file as it is.
+
+   An example env file, whatever its exact name (`.env.example`, `.env-example`, `.env-template`): the names, and
+   whether each one is filled in. Never print its values, its comments or its history.
+
+   ```
+   awk 'q { gsub(/\\./, ""); if (index($0, q)) q = ""; next }
+     match($0, /^[# ]*(export +)?[A-Za-z_][A-Za-z0-9_]* *=/) {
+       v = substr($0, RLENGTH + 1); print NR ":" substr($0, 1, RLENGTH) (v == "" ? "" : "<set>")
+       sub(/^ +/, "", v); gsub(/\\./, "", v); c = substr(v, 1, 1)
+       if (v ~ /-----BEGIN/ && v !~ /-----END/) q = "-----END"
+       else if ((c == "\"" || c == "\047") && !index(substr(v, 2), c)) q = c
+     }' <file>
+   ```
+
+   A migration, any other schema file, a setup or seed script, a `package.json`, and a deploy, compose or CI file: through this mask for
+   keys, passwords and connection strings. Pipe what a search in these files, `git show` and `git log -p` print through it too. It
+   hides the rest of the line after a password.
+
+   ```
+   sed -E -e '/^[^=:]*[=:][[:space:]]*[^[:alnum:]$]?[$][{]([{] *[A-Za-z0-9_.-]+ *[}]|[A-Za-z0-9_]+)[}][^[:alnum:][:space:]]{0,2}[[:space:]]*$/b' \
+     -e '/(pass|pwd|secret|token|key|credential)[a-z0-9_-]*[^[:alnum:]_=:]{0,3}[[:space:]]*:[[:space:]]*([|>][-+0-9]*)?[[:space:]]*(#.*)?$/I{n;/^[[:space:]]*[A-Za-z0-9_.-]+:([[:space:]]|$)/!s/[^[:space:]].*/<masked>/;}' \
+     -e 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/<masked>/g' \
+     -e 's#://([^/[:space:]]*|[^/:@[:space:]]*:[^[:space:]]*)@#://<masked>@#g' \
+     -e 's/((PASS|PWD|SECRET|TOKEN|KEY|CREDENTIAL|DSN|_PIN)[A-Z0-9_]*[^[:alnum:]_=:]{0,3}[[:space:]]*[=:])[[:space:]]*[^[:space:]].*/\1<masked>/' \
+     -e 's/(((passw(or)?d|passphrase|pwd|secret)[a-z0-9_]*|pass|token|(api|access|private|signing|encryption|auth)[_-]?key)[^[:alnum:]_=:]{0,3}[[:space:]]*[=:])[[:space:]]*[^[:space:]].*/\1<masked>/I' \
+     -e 's/((password|identified by)[[:space:]]+([EN]|U&)?[^[:alnum:][:space:](){}|,;=:]|crypt[a-z.]*[(][^[:alnum:]]).*/\1<masked>/I' <file>
+   ```
+
+   No mask knows every secret. If you see one that it missed, never repeat the value: name the file and the line.
+   Never print a block that begins `-----BEGIN`.
 3. **Your code stays on this machine.** What leaves it: requests for a vendor's public pricing pages and docs,
    and the three GET requests to the audit service below, which send nothing about this repository.
    Sending anything else about this repository anywhere is not allowed.
