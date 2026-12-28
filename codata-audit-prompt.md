@@ -26,7 +26,13 @@ process, not an edit to a function.
    whether each one is filled in. Never print its values, its comments or its history.
 
    ```
-   grep -nE '^[# ]*(export +)?[A-Za-z_][A-Za-z0-9_]* *=' <file> | sed -E 's/=.+/=<set>/'
+   awk 'q { if (index($0, q)) q = ""; next }
+     match($0, /^[# ]*(export +)?[A-Za-z_][A-Za-z0-9_]* *=/) {
+       v = substr($0, RLENGTH + 1); print NR ":" substr($0, 1, RLENGTH) (v == "" ? "" : "<set>")
+       sub(/^ +/, "", v); c = substr(v, 1, 1)
+       if (v ~ /-----BEGIN/ && v !~ /-----END/) q = "-----END"
+       else if ((c == "\"" || c == "\047") && !index(substr(v, 2), c)) q = c
+     }' <file>
    ```
 
    A migration, any other schema file, a setup or seed script, and a deploy, compose or CI file: through this mask for
@@ -35,11 +41,11 @@ process, not an edit to a function.
 
    ```
    sed -E -e '/^[^=:]*[=:][^[:alnum:]$]*[$][{]([{] *[A-Za-z0-9_.-]+ *[}]|[A-Za-z0-9_]+)[}][^[:alnum:]]*$/b' \
-     -e '/(pass|pwd|secret|token|key|credential)[a-z0-9_-]*[^[:alnum:]_=:]{0,3}: *[|>][-+0-9]* *$/I{n;s/[^[:space:]].*/<masked>/;}' \
+     -e '/(pass|pwd|secret|token|key|credential)[a-z0-9_-]*[^[:alnum:]_=:]{0,3}[[:space:]]*: *[|>][-+0-9]* *$/I{n;s/[^[:space:]].*/<masked>/;}' \
      -e 's/(eyJ[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{32,}|sk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/<masked>/g' \
      -e 's#://([^/[:space:]]*|[^/:@[:space:]]*:[^[:space:]]*)@#://<masked>@#g' \
-     -e 's/((PASS|PWD|SECRET|TOKEN|KEY|CREDENTIAL|DSN|_PIN)[A-Z0-9_]*[^[:alnum:]_=:]{0,3}[=:])[[:space:]]*[^[:space:]].*/\1<masked>/' \
-     -e 's/(((passw(or)?d|passphrase|pwd|secret)[a-z0-9_]*|pass|token|(api|access|private|signing|encryption|auth)[_-]?key)[^[:alnum:]_=:]{0,3}[=:])[[:space:]]*[^[:space:]].*/\1<masked>/I' \
+     -e 's/((PASS|PWD|SECRET|TOKEN|KEY|CREDENTIAL|DSN|_PIN)[A-Z0-9_]*[^[:alnum:]_=:]{0,3}[[:space:]]*[=:])[[:space:]]*[^[:space:]].*/\1<masked>/' \
+     -e 's/(((passw(or)?d|passphrase|pwd|secret)[a-z0-9_]*|pass|token|(api|access|private|signing|encryption|auth)[_-]?key)[^[:alnum:]_=:]{0,3}[[:space:]]*[=:])[[:space:]]*[^[:space:]].*/\1<masked>/I' \
      -e 's/((password|identified by)[[:space:]]+[^[:alnum:][:space:](){}|,;=:]|crypt[a-z.]*[(][^[:alnum:]]).*/\1<masked>/I' <file>
    ```
 
