@@ -10,7 +10,8 @@ and tells you what to fix first.
 1. **In your coding agent.** Get the prompt on the page above (or use
    [`codata-audit-prompt.md`](codata-audit-prompt.md)) and paste it into Claude Code, Cursor or Codex at the
    root of your repository. Your agent reads the code, checks every rule, and writes the reports into
-   `codata-audit/`. About fifteen minutes. The prompt from the page also gets you a summary; the file here sends
+   `codata-audit/`. About fifteen minutes, longer in a very large repository; keep the
+   computer awake until it ends. The prompt from the page also gets you a summary; the file here sends
    nothing.
 2. **Scan a public GitHub repo.** Give the page the repository's address. Claude runs the same audit in a
    sandbox and shows the brief on the page when it is done.
